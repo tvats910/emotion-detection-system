@@ -1,21 +1,24 @@
 import tensorflow
 from tensorflow import keras
 from keras.models import load_model
-from time import sleep
+from time import sleep, time # Import time for timestamping screenshots
 from keras.preprocessing.image import img_to_array
 from keras.preprocessing import image
 import os
 import cv2
 import numpy as np
 
-face_classifier = cv2.CascadeClassifier(r'E:\sanapy\emotion-detection-project-main\haarcascade_frontalface_default.xml')
-classifier =load_model(r'E:\sanapy\emotion-detection-project-main\model.h5')
+# Initialize paths
+face_classifier = cv2.CascadeClassifier(r'haarcascade_frontalface_default.xml')
+classifier = load_model(r'model.h5')
 
 emotion_labels = ['Angry','Disgust','Fear','Happy','Neutral', 'Sad', 'Surprise']
 
 cap = cv2.VideoCapture(0)
 
-
+# Variables for screenshot cooldown
+last_saved_time = 0 
+cooldown_seconds = 2 # Prevents taking 30 photos per second
 
 while True:
     _, frame = cap.read()
@@ -28,8 +31,6 @@ while True:
         roi_gray = gray[y:y+h,x:x+w]
         roi_gray = cv2.resize(roi_gray,(48,48),interpolation=cv2.INTER_AREA)
 
-
-
         if np.sum([roi_gray])!=0:
             roi = roi_gray.astype('float')/255.0
             roi = img_to_array(roi)
@@ -39,8 +40,23 @@ while True:
             label=emotion_labels[prediction.argmax()]
             label_position = (x,y)
             cv2.putText(frame,label,label_position,cv2.FONT_HERSHEY_SIMPLEX,1,(0,255,0),2)
+
+            # --- SCREENSHOT FEATURE START ---
+            if label == 'Happy' and (time() - last_saved_time) > cooldown_seconds:
+                # Ensure a folder exists for captures
+                if not os.path.exists('captures'):
+                    os.makedirs('captures')
+                
+                timestamp = int(time())
+                filename = f"captures/happy_moment_{timestamp}.jpg"
+                cv2.imwrite(filename, frame)
+                print(f"Saved: {filename}")
+                last_saved_time = time()
+            # --- SCREENSHOT FEATURE END ---
+
         else:
             cv2.putText(frame,'No Faces',(30,80),cv2.FONT_HERSHEY_SIMPLEX,1,(0,255,0),2)
+
     cv2.imshow('Emotion Detector',frame)
     if cv2.waitKey(1) & 0xFF == ord('q'):
         break
